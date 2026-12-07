@@ -72,6 +72,13 @@ void MakeRoot(size_t u) {
 void OutComponent(size_t u, size_t v)  {
 	++bridgesCount;
 
+	size_t pu = dsuCon.GetParent(u);
+	size_t pv = dsuCon.GetParent(v);
+
+	if (dsuCon.size[pu] > dsuCon.size[pv]) {
+		std::swap(u, v);
+	}
+
 	MakeRoot(u);
 	compGraph[dsuCon2.GetParent(u)] = dsuCon2.GetParent(v);
 
@@ -91,8 +98,8 @@ size_t GetLca(size_t u, size_t v) {
 		used[u] = lca_number + 1;
 		used[v] = lca_number;
 
-		u = compGraph[u];
-		v = compGraph[v];
+		u = dsuCon2.GetParent(compGraph[u]);
+		v = dsuCon2.GetParent(compGraph[v]);
 	}
 
 	
