@@ -41,10 +41,37 @@ struct DSU {
 			size[u] += size[v];
 		}
 	}
+
+	void RecMakeRoot(size_t u, size_t last) {
+		if (parent[u] == u) {
+			parent[u] = last;
+			return;
+		}
+
+		RecMakeRoot(parent[u], u);
+		parent[u] = last;
+	}
+
+	void MakeRoot(size_t u) {
+		RecMakeRoot(u, u);
+	}
 };
 
 DSU dsuCon;
 DSU dsuCon2;
+size_t bridgesCount = 0;
+
+void OutComponent(size_t u, size_t v);
+
+void InComponent(size_t u, size_t v);
+
+void Link(size_t u, size_t v) {
+	if (!dsuCon.Linked(u, v)) {
+		OutComponent(u, v);
+	} else {
+		InComponent(u, v);
+	}
+}
 
 int main() {
 	// freopen("bridges.in", "r", stdin);
@@ -62,9 +89,20 @@ int main() {
 
 		--u;
 		--v;
+
+		Link(u, v);
 	}
 
 	size_t addEdgeCount = 0;
 	std::cin >> addEdgeCount;
+	for (size_t i = 0; i != addEdgeCount; ++i) {
+		size_t u, v;
+		std::cin >> u >> v;
 
+		--u;
+		--v;
+
+		Link(u, v);
+		std::cout << bridgesCount << '\n';
+	}
 }
