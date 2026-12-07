@@ -1,119 +1,68 @@
 #include <iostream>
 #include <vector>
 #include <numeric>
+#include <map>
 
-std::vector<size_t> changeInd;
+std::vector<std::vector<size_t>> graph;
+std::vector<size_t> tin, tout, depth;
+std::vector<std::vector<size_t>> up;
+size_t timer = 0;
 
-struct DSU {
-	std::vector<size_t> parent;
-	std::vector<size_t> size;
+void Dfs(size_t u, size_t depthValue) {
+	tin[u] = timer++;
+	depth[u] = depthValue;
 
-	DSU() {}
-
-	DSU(size_t n) {
-		parent.resize(n);
-		std::iota(parent.begin(), parent.end(), 0);
-		size.resize(n, 1);
+	for (size_t v : graph[u]) {
+		up[v][0] = u;
+		Dfs(v, depthValue + 1);
 	}
 
-	size_t GetParent(size_t u) {
-		if (parent[u] == u) {
-			return u;
-		}
+	tout[u] = timer;
+}
 
-		changeInd.push_back(u);
-		return parent[u] = GetParent(parent[u]);
-	}
+bool IsAnc(size_t u, size_t v) {
+	return tin[u] <= tin[v] && tout[v] <= tout[u];
+}
 
-	bool Linked(size_t u, size_t v) {
-		return GetParent(u) == GetParent(v);
-	}
-
-	void Unite(size_t u, size_t v) {
-		if (Linked(u, v)) {
-			return;
-		}
-
-		u = GetParent(u);
-		v = GetParent(v);
-
-		if (size[u] < size[v]) {
-			parent[u] = v;
-			size[v] += size[u];
-		}
-		else {
-			parent[v] = u;
-			size[u] += size[v];
-		}
-
-		changeInd.push_back(u);
-		changeInd.push_back(v);
-	}
-};
-
-DSU dsuCon2;
-size_t bridgesCount = 0;
-std::vector<size_t> compGraph;
-std::vector<size_t> used;
-
+int logN = 0;
 size_t GetLca(size_t u, size_t v) {
-	static size_t lca_number = 1;
-	lca_number += 2;
-	
-	while (used[u] != lca_number && used[v] != lca_number + 1) {
-		if (u == v) {
-			return u;
-		}
-
-		used[u] = lca_number + 1;
-		used[v] = lca_number;
-
-		changeInd.push_back(u);
-		changeInd.push_back(v);
-
-		u = dsuCon2.GetParent(compGraph[u]);
-		v = dsuCon2.GetParent(compGraph[v]);
-	}
-
-	
-	if (used[u] == lca_number) {
+	if (IsAnc(u, v)) {
 		return u;
 	}
 
-	return v;
-}
-
-void CompressPath(size_t u, size_t lca) {
-	changeInd.push_back(lca);
-
-	while (u != lca) {
-		size_t nextNode = compGraph[u];
-
-		dsuCon2.parent[u] = lca;
-		dsuCon2.size[lca] += dsuCon2.size[u];
-		dsuCon2.parent[lca] = lca;
-		// dsuCon2.Unite(u, lca);
-		// lca = dsuCon2.GetParent(lca);
-
-		changeInd.push_back(u);
-
-		--bridgesCount;
-		u = dsuCon2.GetParent(nextNode);
+	if (IsAnc(v, u)) {
+		return v;
 	}
+
+	for (size_t i = logN; i-- > 0;) {
+		if (!IsAnc(up[u][i], v)) {
+			u = up[u][i];
+		}
+	}
+
+	return up[u][0];
 }
 
-void InComponent(size_t u, size_t v) {
-	u = dsuCon2.GetParent(u);
-	v = dsuCon2.GetParent(v);
+std::map<size_t, std::vector<size_t>> secondGraph;
+std::map<size_t, int> add;
+size_t extraEdgesCount = 0;
 
-	size_t lca = GetLca(u, v);
+int CalcDfs(size_t u, size_t parent) {
+	int sum = add[u];
 
-	CompressPath(u, lca);
-	CompressPath(v, lca);
-}
+	for (auto v : secondGraph[u]) {
+		if (u == v) {
+			continue;
+		}
 
-void Link(size_t u, size_t v) {
-	InComponent(u, v);
+		sum += CalcDfs(v, u);
+	}
+
+	if (sum > 0) {
+		extraEdgesCount += depth[u] - depth[parent];
+	}
+
+	return sum;
 }
 
 int main() {
@@ -123,32 +72,45 @@ int main() {
 	size_t vertexCount = 0, queryCount = 0;
 	std::cin >> vertexCount >> queryCount;
 
-	used.resize(vertexCount);
-	dsuCon2 = DSU(vertexCount);
-	compGraph.resize(vertexCount);
+	tin.resize(vertexCount);
+	tout.resize(vertexCount);
+	depth.resize(vertexCount);
+	
+	while ((1 << logN) < vertexCount)
+		++logN;
 
-	compGraph[0] = 0;
+	up.resize(vertexCount);
+	for (size_t i = 0; i < vertexCount; ++i) {
+		up[i].resize(logN, 0);
+	}
+
+	graph.resize(vertexCount);
 	for (size_t i = 1; i != vertexCount; ++i) {
-		std::cin >> compGraph[i];
-		--compGraph[i];
+		size_t par;
+		std::cin >> par;
+		--par;
+
+		graph[par].push_back(i);
 	}
 
-	bridgesCount = vertexCount - 1;
-	size_t lastBridgesCount = bridgesCount;
-	std::vector<size_t> lastCompGraph(vertexCount);
-	std::vector<size_t> lastParent(vertexCount);
-	std::vector<size_t> lastSize(vertexCount);
-	for (size_t i = 0; i != vertexCount; ++i) {
-		lastCompGraph[i] = compGraph[i];
-		lastParent[i] = dsuCon2.parent[i];
-		lastSize[i] = dsuCon2.size[i];
+	Dfs(0, 0);
+	for (size_t i = 1; i != logN; ++i) {
+		for (size_t vertex = 0; vertex != vertexCount; ++vertex) {
+			up[vertex][i] = up[up[vertex][i - 1]][i - 1];
+		}
 	}
 
-	changeInd.reserve(10 * vertexCount);
 	for (size_t i = 0; i != queryCount; ++i) {
 		size_t changeCount = 0;
 		std::cin >> changeCount;
+
+		if (changeCount == 0) {
+			std::cout << vertexCount - 1 << '\n';
+			continue;
+		}
 		
+		std::vector<std::pair<size_t, size_t>> queryEdges;
+		std::vector<std::pair<size_t, size_t>> nodesQuery;
 		for (size_t j = 0; j != changeCount; ++j) {
 			size_t u, v;
 			std::cin >> u >> v;
@@ -156,17 +118,69 @@ int main() {
 			--u;
 			--v;
 
-			Link(u, v);
+			nodesQuery.emplace_back(tin[u], u);
+			nodesQuery.emplace_back(tin[v], v);
+
+			queryEdges.emplace_back(u, v);
 		}
 
-		std::cout << bridgesCount << '\n';
+		std::sort(nodesQuery.begin(), nodesQuery.end());
+		std::vector<std::pair<size_t, size_t>> realNodes;
+		for (size_t j = 0; j != nodesQuery.size() - 1; ++j) {
+			size_t cur = nodesQuery[j].second;
+			size_t next = nodesQuery[j + 1].second;
 
-		bridgesCount = lastBridgesCount;
-		for (size_t ind : changeInd) {
-			dsuCon2.parent[ind] = lastParent[ind];
-			dsuCon2.size[ind] = lastSize[ind];
-			compGraph[ind] = lastCompGraph[ind];
+			if (realNodes.empty() || realNodes.back().second != cur) {
+				realNodes.emplace_back(tin[cur], cur);
+			}
+
+			if (cur == next) {
+				continue;
+			}
+
+			size_t lca = GetLca(cur, next);
+			if (realNodes.back().second != lca) {
+				realNodes.emplace_back(tin[lca], lca);
+			}
+
+			if (realNodes.back().second != next) {
+				realNodes.emplace_back(tin[next], next);
+			}
 		}
-		changeInd.clear();
+
+		if (realNodes.empty() || realNodes.back().second != nodesQuery.back().second) {
+			realNodes.emplace_back(nodesQuery.back());
+		}
+
+		std::sort(realNodes.begin(), realNodes.end());
+		std::vector<size_t> st;
+		for (auto [timeIn, u] : realNodes) {
+			while (!st.empty() && !IsAnc(st.back(), u)) {
+				st.pop_back();
+			}
+
+			if (!st.empty()) {
+				secondGraph[st.back()].emplace_back(u);
+			}
+
+			st.push_back(u);
+		}
+
+		for (auto [u, v] : queryEdges) {
+			if (u == v) {
+				continue;
+			}
+
+			++add[u];
+			++add[v];
+			add[GetLca(u, v)] -= 2;
+		}
+
+		CalcDfs(realNodes[0].second, realNodes[0].second);
+		std::cout << vertexCount - 1 - extraEdgesCount << '\n';
+
+		secondGraph.clear();
+		add.clear();
+		extraEdgesCount = 0;
 	}
 }
