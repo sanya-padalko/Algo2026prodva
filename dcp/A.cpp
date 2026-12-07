@@ -13,6 +13,7 @@ struct Edge {
 };
 
 std::vector<size_t> parent;
+std::vector<size_t> compSize;
 
 size_t GetParent(size_t u) {
 	if (u == parent[u]) {
@@ -49,17 +50,21 @@ void Unite(size_t a, size_t b) {
 	}
 
 	--compCount;
-	if (rand() % 2) {
+	if (compSize[a] < compSize[b]) {
 		parent[a] = b;
+		compSize[b] += compSize[a];
 	}
 	else {
 		parent[b] = a;
+		compSize[a] += compSize[b];
 	}
 }
 
 std::vector<int> ans;
 void CalcAnswer(size_t v, size_t lv, size_t rv) {
-	std::vector<std::pair<size_t, size_t>> lastVersion;
+	std::vector<std::pair<size_t, size_t>> lastParent;
+	std::vector<std::pair<size_t, size_t>> lastSize;
+
 	for (size_t i = 0; i != tree[v].size(); ++i) {
 		Edge edge = tree[v][i];
 
@@ -68,7 +73,8 @@ void CalcAnswer(size_t v, size_t lv, size_t rv) {
 
 		tree[v][i] = {pu, pv};
 
-		lastVersion.emplace_back(parent[pu], parent[pv]);
+		lastParent.emplace_back(parent[pu], parent[pv]);
+		lastSize.emplace_back(compSize[pu], compSize[pv]);
 		Unite(pu, pv);
 	}
 
@@ -81,25 +87,37 @@ void CalcAnswer(size_t v, size_t lv, size_t rv) {
 		CalcAnswer(2 * v + 2, m, rv);
 	}
 
-	std::reverse(lastVersion.begin(), lastVersion.end());
+	std::reverse(lastParent.begin(), lastParent.end());
+	std::reverse(lastSize.begin(), lastSize.end());
 	std::reverse(tree[v].begin(), tree[v].end());
-	for (size_t i = 0; i != lastVersion.size(); ++i) {
+	for (size_t i = 0; i != lastParent.size(); ++i) {
 		size_t pu = tree[v][i].u;
 		size_t pv = tree[v][i].v;
 
-		parent[pu] = lastVersion[i].first;
-		parent[pv] = lastVersion[i].second;
+		parent[pu] = lastParent[i].first;
+		parent[pv] = lastParent[i].second;
+		compSize[pu] = lastSize[i].first;
+		compSize[pv] = lastSize[i].second;
 
 		compCount += (parent[pu] != parent[pv]);
 	}
 }
 
 int main() {
+	// freopen("connect.in", "r", stdin);
+	// freopen("connect.out", "w", stdout);
+
 	size_t n, q;
 	std::cin >> n >> q;
 
+	if (q == 0) {
+		return 0;
+	}
+
 	ans.resize(q);
-	tree.resize(4 * q);
+	tree.resize(4 * (q + 1));
+	compSize.resize(n, 1);
+
 	parent.resize(n);
 	iota(parent.begin(), parent.end(), 0);
 
@@ -117,6 +135,7 @@ int main() {
 			--v;
 
 			lastEnter[std::make_pair(u, v)] = i + 1;
+			lastEnter[std::make_pair(v, u)] = i + 1;
 		}
 		else if (type == '-') {
 			size_t u, v;
@@ -128,6 +147,7 @@ int main() {
 			AddVertex(0, 0, q, lastEdgeEnter, i, {u, v});
 
 			lastEnter[std::make_pair(u, v)] = 0;
+			lastEnter[std::make_pair(v, u)] = 0;
 		}
 		else {
 			indQuery.push_back(i);
