@@ -105,7 +105,7 @@ int main() {
 
 	compCount = n;
 	std::map<std::pair<size_t, size_t>, size_t> lastEnter;
-	std::vector<char> indQuery;
+	std::vector<size_t> indQuery;
 	for (size_t i = 0; i != q; ++i) {
 		char type;
 		std::cin >> type;
