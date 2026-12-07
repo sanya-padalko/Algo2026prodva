@@ -43,25 +43,6 @@ struct DSU {
 			size[u] += size[v];
 		}
 	}
-
-	void RecMakeRoot(size_t u, size_t last) {
-		if (parent[u] == u) {
-			size[u] -= size[last];
-			size[last] += size[u];
-
-			parent[u] = last;
-			return;
-		}
-
-		RecMakeRoot(parent[u], u);
-		size[u] -= size[last];
-		size[last] += size[u];
-		parent[u] = last;
-	}
-
-	void MakeRoot(size_t u) {
-		RecMakeRoot(u, u);
-	}
 };
 
 DSU dsuCon;
@@ -69,11 +50,30 @@ DSU dsuCon2;
 size_t bridgesCount = 0;
 std::vector<size_t> compGraph;
 
+
+void MakeRoot(size_t u) {
+	u = dsuCon2.GetParent(u);
+	size_t prev = u;
+	size_t cur = u;
+
+	while (true) {
+		size_t next = dsuCon2.GetParent(compGraph[cur]);
+		compGraph[cur] = prev;
+
+		if (next == cur) {
+			break;
+		}
+
+		prev = cur;
+		cur = next;
+	}
+}
+
 void OutComponent(size_t u, size_t v)  {
 	++bridgesCount;
 
-	dsuCon2.MakeRoot(u);
-	compGraph[u] = dsuCon2.GetParent(v);
+	MakeRoot(u);
+	compGraph[dsuCon2.GetParent(u)] = dsuCon2.GetParent(v);
 
 	dsuCon.Unite(u, v);
 }
@@ -81,6 +81,7 @@ void OutComponent(size_t u, size_t v)  {
 std::vector<size_t> used;
 size_t GetLca(size_t u, size_t v) {
 	static size_t lca_number = 1;
+	lca_number += 2;
 	
 	while (used[u] != lca_number && used[v] != lca_number + 1) {
 		if (u == v) {
@@ -94,7 +95,6 @@ size_t GetLca(size_t u, size_t v) {
 		v = compGraph[v];
 	}
 
-	lca_number += 2;
 	
 	if (used[u] == lca_number) {
 		return u;
@@ -106,10 +106,15 @@ size_t GetLca(size_t u, size_t v) {
 void CompressPath(size_t u, size_t lca) {
 	while (u != lca) {
 		size_t nextNode = compGraph[u];
-		dsuCon2.Unite(u, lca);
-		dsuCon2.MakeRoot(lca);
+
+		dsuCon2.parent[u] = lca;
+		dsuCon2.size[lca] += dsuCon2.size[u];
+		dsuCon2.parent[lca] = lca;
+		// dsuCon2.Unite(u, lca);
+		// lca = dsuCon2.GetParent(lca);
+
 		--bridgesCount;
-		u = nextNode;
+		u = dsuCon2.GetParent(nextNode);
 	}
 }
 
