@@ -216,7 +216,7 @@ struct Graph {
 std::vector<char> isImp;
 std::vector<char> usedImp;
 std::vector<char> deleteEdge;
-std::array<size_t, 3> ImpVertexDfs(size_t u, Graph& grComp) {
+std::array<size_t, 3> ImpVertexDfs(size_t u, Graph& grComp, int lastEdgeInd = -1) {
 	usedImp[u] = 1;
 	size_t impSonsCount = 0;
 	if (grComp.impVertex[u]) {
@@ -232,7 +232,7 @@ std::array<size_t, 3> ImpVertexDfs(size_t u, Graph& grComp) {
 			continue;
 		}
 
-		std::array<size_t, 3> sonResult = ImpVertexDfs(v, grComp);
+		std::array<size_t, 3> sonResult = ImpVertexDfs(v, grComp, static_cast<int>(ind));
 		addBridges += sonResult[2];
 
 		if (sonResult[1] == 0) {
@@ -252,11 +252,11 @@ std::array<size_t, 3> ImpVertexDfs(size_t u, Graph& grComp) {
 		impSons.back().u = ind;
 	}
 
-	if (impSonsCount == 1) {
+	if (impSonsCount == 1 && lastEdgeInd != -1) {
 		deleteEdge[impSons.back().u] = 1;
 		usedImp[u] = 2;
 
-		addBridges += impSons.back().w;
+		grComp.edges[lastEdgeInd].w += impSons.back().w;
 		u = impSons.back().v;
 	}
 
