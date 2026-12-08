@@ -18,63 +18,6 @@ struct Edge {
 	}
 };
 
-struct DSU {
-	std::vector<size_t> parent;
-	std::vector<size_t> size;
-
-	DSU() {}
-
-	DSU(size_t n) {
-		parent.resize(n);
-		std::iota(parent.begin(), parent.end(), 0);
-		size.resize(n, 1);
-	}
-
-	size_t GetParent(size_t u) {
-		if (parent[u] == u) {
-			return u;
-		}
-
-		return parent[u] = GetParent(parent[u]);
-	}
-
-	bool Linked(size_t u, size_t v) {
-		return GetParent(u) == GetParent(v);
-	}
-
-	void Unite(size_t u, size_t v) {
-		if (Linked(u, v)) {
-			return;
-		}
-
-		u = GetParent(u);
-		v = GetParent(v);
-
-		if (size[u] < size[v]) {
-			parent[u] = v;
-			size[v] += size[u];
-		}
-		else {
-			parent[v] = u;
-			size[u] += size[v];
-		}
-	}
-
-	size_t GetCompCount() {
-		std::vector<char> used(parent.size());
-		for (size_t i = 0; i != parent.size(); ++i) {
-			used[GetParent(i)] = 1;
-		}
-
-		size_t compCount = 0;
-		for (size_t i = 0; i != parent.size(); ++i) {
-			compCount += used[i];
-		}
-
-		return compCount;
-	}
-};
-
 struct Graph {
 	size_t vertexCount;
 	size_t edgeCount;
@@ -84,7 +27,6 @@ struct Graph {
 	std::vector<size_t> tin, low;
 	size_t timer = 0;
 
-	DSU dsuCon2;
 	std::vector<char> usedCon2;
 
 	std::vector<char> impVertex;
@@ -98,7 +40,6 @@ struct Graph {
 	Graph(size_t n) {
 		vertexCount = n;
 		edgeCount = 0;
-		dsuCon2 = DSU(n);
 		gr.resize(n);
 		tin.resize(n);
 		low.resize(n);
@@ -156,47 +97,36 @@ struct Graph {
 		}
 	}
 
-	void FindComponentsCon2(size_t u, size_t commonVertex) {
+	void FindComponentsCon2(size_t u, size_t compIndex) {
 		usedCon2[u] = 1;
-
-		dsuCon2.Unite(u, commonVertex);
+		newVertex[u] = compIndex;
 		
 		for (auto [v, ind] : gr[u]) {
 			if (!usedCon2[v] && !isBridge[ind]) {
-				FindComponentsCon2(v, commonVertex);
+				FindComponentsCon2(v, compIndex);
 			}
 		}
 	}
 
-	void CompressComponentsCon2() {
+	size_t CompressComponentsCon2() {
 		FindBridges();
 
 		for (size_t i = 0; i != vertexCount; ++i) {
 			usedCon2[i] = 0;
 		}
 
+		size_t compCount = 0;
 		for (size_t i = 0; i != vertexCount; ++i) {
 			if (!usedCon2[i]) {
-				FindComponentsCon2(i, i);
+				FindComponentsCon2(i, compCount++);
 			}
 		}
+
+		return compCount;
 	}
 
 	Graph GetCompressedGraph() {						// old graph crashed
-		CompressComponentsCon2();
-
-		std::vector<int> compInd(vertexCount, -1);
-		int newVertexCount = 0;
-
-		for (size_t i = 0; i != vertexCount; ++i) {
-			size_t dsuParent = dsuCon2.GetParent(i);
-
-			if (compInd[dsuParent] == -1) {
-				compInd[dsuParent] = newVertexCount++;
-			}
-
-			newVertex[i] = compInd[dsuParent];
-		}
+		size_t newVertexCount = CompressComponentsCon2();
 
 		Graph newGraph = Graph(newVertexCount);
 		for (size_t i = 0; i != edgeCount; ++i) {
@@ -226,7 +156,7 @@ std::array<size_t, 3> ImpVertexDfs(size_t u, Graph& grComp, int lastEdgeInd = -1
 		impSonsCount = 2;
 	}
 
-	std::vector<Edge> impSons;
+	Edge impSonEdge;
 	size_t addBridges = 0;
 	for (size_t i = 0; i != grComp.gr[u].size(); ++i) {
 		auto [v, ind] = grComp.gr[u][i];
@@ -249,21 +179,21 @@ std::array<size_t, 3> ImpVertexDfs(size_t u, Graph& grComp, int lastEdgeInd = -1
 		grComp.edges[ind].v = sonResult[0];
 		
 		++impSonsCount;
-		impSons.push_back(grComp.edges[ind]);
-		impSons.back().u = ind;
+		impSonEdge = grComp.edges[ind];
+		impSonEdge.u = ind;
 	}
 
 	if (impSonsCount == 1) {
-		deleteEdge[impSons.back().u] = 1;
+		deleteEdge[impSonEdge.u] = 1;
 		usedImp[u] = 2;
 
 		if (lastEdgeInd != -1) {
-			grComp.edges[lastEdgeInd].w += impSons.back().w;
+			grComp.edges[lastEdgeInd].w += impSonEdge.w;
 		} else {
-			addBridges += impSons.back().w;
+			addBridges += impSonEdge.w;
 		}
 			
-		u = impSons.back().v;
+		u = impSonEdge.v;
 	}
 
 	return {u, impSonsCount, addBridges};
@@ -376,7 +306,7 @@ void Solve(size_t l, size_t r, size_t n, const std::vector<Edge>& edges, size_t 
 int main() {
 	std::ios_base::sync_with_stdio(false);
 	std::cin.tie(nullptr);
-	
+
 	// freopen("bridges3.in", "r", stdin);
 	// freopen("bridges3.out", "w", stdout);
 
