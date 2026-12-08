@@ -215,7 +215,8 @@ struct Graph {
 
 std::vector<char> isImp;
 std::vector<char> usedImp;
-std::array<size_t, 3> ImpVertexDfs(size_t u, const Graph& grComp) {
+std::vector<char> deleteEdge;
+std::array<size_t, 3> ImpVertexDfs(size_t u, Graph& grComp) {
 	usedImp[u] = 1;
 	size_t impSonsCount = 0;
 	if (grComp.impVertex[u]) {
@@ -224,7 +225,9 @@ std::array<size_t, 3> ImpVertexDfs(size_t u, const Graph& grComp) {
 
 	std::vector<Edge> impSons;
 	size_t addBridges = 0;
-	for (auto [v, ind] : grComp.gr[u]) {
+	for (size_t i = 0; i != grComp.gr[u].size(); ++i) {
+		auto [v, ind] = grComp.gr[u][i];
+
 		if (usedImp[v]) {
 			continue;
 		}
@@ -234,17 +237,25 @@ std::array<size_t, 3> ImpVertexDfs(size_t u, const Graph& grComp) {
 
 		if (sonResult[1] == 0) {
 			addBridges += grComp.edges[ind].w;
+			usedImp[v] = 2;
+			deleteEdge[ind] = 1;
 			continue;
 		}
+
+		grComp.gr[u][i].first = sonResult[0];
 		
 		++impSonsCount;
 		impSons.push_back(grComp.edges[ind]);
 		if (impSons.back().u != u) {
 			std::swap(impSons.back().u, impSons.back().v);
 		}
+		impSons.back().u = ind;
 	}
 
 	if (impSonsCount == 1) {
+		deleteEdge[impSons.back().u] = 1;
+		usedImp[u] = 2;
+
 		addBridges += impSons.back().w;
 		u = impSons.back().v;
 	}
@@ -294,18 +305,51 @@ void Solve(size_t l, size_t r, size_t n, const std::vector<Edge>& edges, size_t 
 
 	isImp.clear();
 	usedImp.clear();
+	deleteEdge.clear();
 	isImp.resize(grComp.vertexCount);
 	usedImp.resize(grComp.vertexCount);
+	deleteEdge.resize(grComp.edgeCount);
 	for (size_t i = 0; i != grComp.vertexCount; ++i) {
 		if (!usedImp[i]) {
 			std::array<size_t, 3> result = ImpVertexDfs(i, grComp);
 			bridgeCount += result[2];
+
+			if (result[1] == 0) {
+				usedImp[i] = 2;
+			}
 		}
 	}
 
+	size_t deletedVertex = 0;
+	std::vector<size_t> savedVertexs;
+	std::vector<size_t> newVertex(grComp.vertexCount);
+	for (size_t i = 0; i != grComp.vertexCount; ++i) {
+		deletedVertex += (usedImp[i] == 2);
+
+		if (usedImp[i] != 2) {
+			newVertex[i] = savedVertexs.size();
+			savedVertexs.push_back(i);
+		} else {
+			newVertex[i] = grComp.vertexCount + 1;
+		}
+	}
+	
+	std::vector<Edge> leftEdges;
+	for (size_t i = 0; i != grComp.edgeCount; ++i) {
+		if (deleteEdge[i]) {
+			continue;
+		}
+
+		Edge edge = grComp.edges[i];
+		edge.u = newVertex[edge.u];
+		edge.v = newVertex[edge.v];
+
+		leftEdges.push_back(edge);
+	}
+
 	size_t mid = l + (r - l) / 2;
-	Solve(l, mid, grComp.vertexCount, grComp.edges, bridgeCount);
-	Solve(mid, r, grComp.vertexCount, grComp.edges, bridgeCount);
+	Solve(l, mid, grComp.vertexCount - deletedVertex, leftEdges, bridgeCount);
+	Solve(mid, r, grComp.vertexCount - deletedVertex, leftEdges, bridgeCount);
 }
 
 int main() {
