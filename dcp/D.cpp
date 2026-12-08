@@ -5,12 +5,14 @@
 struct Edge {
 	size_t u, v;
 	size_t l, r;
+	size_t w;
 
 	Edge() {
 		u = v = l = r = 0;
+		w = 1;
 	}
 
-	Edge(size_t u_, size_t v_) : u(u_), v(v_) {
+	Edge(size_t u_, size_t v_, size_t w_ = 1) : u(u_), v(v_), w(w_) {
 		l = r = 0;
 	}
 };
@@ -104,6 +106,9 @@ struct Graph {
 		size_t edgeInd = edgeCount;
 		gr[edge.u].emplace_back(edge.v, edgeInd);
 		gr[edge.v].emplace_back(edge.u, edgeInd);
+		++edgeCount;
+
+		return edgeInd;
 	}
 
 	void FindBridgesDfs(size_t u, size_t parentEdgeInd) {
