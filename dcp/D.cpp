@@ -77,6 +77,7 @@ struct DSU {
 struct Graph {
 	size_t vertexCount;
 	size_t edgeCount;
+	std::vector<Edge> edges;
 	std::vector<std::vector<std::pair<size_t, size_t>>> gr;
 	std::vector<char> isBridge;
 	std::vector<size_t> tin, low;
@@ -100,10 +101,12 @@ struct Graph {
 		tin.resize(n);
 		low.resize(n);
 		usedCon2.resize(n);
+		impVertex.resize(n);
 	}
 
 	size_t AddEdge(Edge edge) {
 		size_t edgeInd = edgeCount;
+		edges.push_back(edge);
 		gr[edge.u].emplace_back(edge.v, edgeInd);
 		gr[edge.v].emplace_back(edge.u, edgeInd);
 		++edgeCount;
@@ -173,6 +176,37 @@ struct Graph {
 				FindComponentsCon2(i, i);
 			}
 		}
+	}
+
+	Graph GetCompressedGraph() {						// old graph crashed
+		std::vector<int> compInd(vertexCount, -1);
+		std::vector<size_t> newVertex(vertexCount);
+		int newVertexCount = 0;
+
+		for (size_t i = 0; i != vertexCount; ++i) {
+			size_t dsuParent = dsuCon2.GetParent(i);
+
+			if (compInd[dsuParent] == -1) {
+				compInd[dsuParent] = newVertexCount++;
+			}
+
+			newVertex[i] = compInd[dsuParent];
+		}
+
+		Graph newGraph = Graph(newVertexCount);
+		for (size_t i = 0; i != edgeCount; ++i) {
+			if (!isBridge[i]) {
+				continue;
+			}
+
+			Edge currentEdge = edges[i];
+			currentEdge.u = newVertex[currentEdge.u];
+			currentEdge.v = newVertex[currentEdge.v];
+
+			newGraph.AddEdge(currentEdge);
+		}
+
+		return newGraph;
 	}
 
 };
