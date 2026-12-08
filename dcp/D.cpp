@@ -214,26 +214,41 @@ struct Graph {
 
 std::vector<char> isImp;
 std::vector<char> usedImp;
-std::pair<size_t, size_t> ImpVertexDfs(size_t u, const Graph& grComp, size_t parent) {
+std::array<size_t, 3> ImpVertexDfs(size_t u, const Graph& grComp) {
+	usedImp[u] = 1;
 	size_t impSonsCount = 0;
 	if (grComp.impVertex[u]) {
 		impSonsCount = 2;
 	}
 
-	std::vector<size_t> impSons;
+	std::vector<Edge> impSons;
 	size_t addBridges = 0;
 	for (auto [v, ind] : grComp.gr[u]) {
-		if (v == parent) {
+		if (usedImp[v]) {
 			continue;
 		}
 
-		std::pair<size_t, size_t> sonResult = ImpVertexDfs(v, grComp, u);
-		addBridges += sonResult.second;
+		std::array<size_t, 3> sonResult = ImpVertexDfs(v, grComp);
+		addBridges += sonResult[2];
 
-		// ... 
+		if (sonResult[1] == 0) {
+			addBridges += grComp.edges[ind].w;
+			continue;
+		}
+		
+		++impSonsCount;
+		impSons.push_back(grComp.edges[ind]);
+		if (impSons.back().u != u) {
+			std::swap(impSons.back().u, impSons.back().v);
+		}
 	}
 
-	return {, addBridges};
+	if (impSonsCount == 1) {
+		addBridges += impSons.back().w;
+		u = impSons.back().v;
+	}
+
+	return {u, impSonsCount, addBridges};
 }
 
 std::vector<size_t> answer;
@@ -282,8 +297,8 @@ void Solve(size_t l, size_t r, size_t n, const std::vector<Edge> edges, size_t b
 	usedImp.resize(grComp.vertexCount);
 	for (size_t i = 0; i != grComp.vertexCount; ++i) {
 		if (!usedImp[i]) {
-			std::pair<size_t, size_t> result = ImpVertexDfs(i, grComp, i);
-			bridgeCount += result.second;
+			std::array<size_t, 3> result = ImpVertexDfs(i, grComp);
+			bridgeCount += result[2];
 		}
 	}
 
