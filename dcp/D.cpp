@@ -1,6 +1,7 @@
 #include <iostream>
 #include <numeric>
 #include <vector>
+#include <map>
 
 struct Edge {
 	size_t u, v;
@@ -252,7 +253,7 @@ std::array<size_t, 3> ImpVertexDfs(size_t u, const Graph& grComp) {
 }
 
 std::vector<size_t> answer;
-void Solve(size_t l, size_t r, size_t n, const std::vector<Edge> edges, size_t bridgeCount) {
+void Solve(size_t l, size_t r, size_t n, const std::vector<Edge>& edges, size_t bridgeCount) {
 	Graph gr(n);
 	std::vector<Edge> impEdges;
 
@@ -308,5 +309,52 @@ void Solve(size_t l, size_t r, size_t n, const std::vector<Edge> edges, size_t b
 }
 
 int main() {
-	
+	size_t vertexCount, queryCount;
+	std::cin >> vertexCount >> queryCount;
+
+	answer.resize(queryCount);
+	std::vector<Edge> edges;
+	std::map<std::pair<size_t, size_t>, int> mp;
+	for (size_t i = 0; i != queryCount; ++i) {
+		std::string type;
+		std::cin >> type;
+		size_t u, v;
+		std::cin >> u >> v;
+
+		--u;
+		--v;
+
+		if (type == "ADD") {
+			mp[{u, v}] = static_cast<int>(i);
+			mp[{v, u}] = static_cast<int>(i);
+		} else {
+			int lastInd = mp[{u, v}];
+
+			Edge edge(u, v, 1);
+			edge.l = lastInd;
+			edge.r = i;
+
+			edges.push_back(edge);
+
+			mp[{u, v}] = -1;
+			mp[{v, u}] = -1;
+		}
+	}
+
+	for (auto [pr, lastInd] : mp) {
+		if (lastInd != -1 && (pr.first < pr.second)) {
+			Edge edge(pr.first, pr.second, 1);
+
+			edge.l = lastInd;
+			edge.r = queryCount;
+
+			edges.push_back(edge);
+		}
+	}
+
+	Solve(0, queryCount, vertexCount, edges, 0);
+
+	for (size_t i = 0; i != queryCount; ++i) {
+		std::cout << answer[i] << '\n';
+	}
 }
