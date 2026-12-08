@@ -374,6 +374,9 @@ void Solve(size_t l, size_t r, size_t n, const std::vector<Edge>& edges, size_t 
 }
 
 int main() {
+	std::ios_base::sync_with_stdio(false);
+	std::cin.tie(nullptr);
+	
 	// freopen("bridges3.in", "r", stdin);
 	// freopen("bridges3.out", "w", stdout);
 
