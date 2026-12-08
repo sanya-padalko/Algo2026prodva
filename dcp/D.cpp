@@ -87,6 +87,7 @@ struct Graph {
 	std::vector<char> usedCon2;
 
 	std::vector<char> impVertex;
+	std::vector<size_t> newVertex;
 
 	Graph() {
 		vertexCount = 0;
@@ -102,6 +103,7 @@ struct Graph {
 		low.resize(n);
 		usedCon2.resize(n);
 		impVertex.resize(n);
+		newVertex.resize(n);
 	}
 
 	size_t AddEdge(Edge edge) {
@@ -180,7 +182,6 @@ struct Graph {
 
 	Graph GetCompressedGraph() {						// old graph crashed
 		std::vector<int> compInd(vertexCount, -1);
-		std::vector<size_t> newVertex(vertexCount);
 		int newVertexCount = 0;
 
 		for (size_t i = 0; i != vertexCount; ++i) {
@@ -210,6 +211,86 @@ struct Graph {
 	}
 
 };
+
+std::vector<char> isImp;
+std::vector<char> usedImp;
+std::pair<size_t, size_t> ImpVertexDfs(size_t u, const Graph& grComp, size_t parent) {
+	size_t impSonsCount = 0;
+	if (grComp.impVertex[u]) {
+		impSonsCount = 2;
+	}
+
+	std::vector<size_t> impSons;
+	size_t addBridges = 0;
+	for (auto [v, ind] : grComp.gr[u]) {
+		if (v == parent) {
+			continue;
+		}
+
+		std::pair<size_t, size_t> sonResult = ImpVertexDfs(v, grComp, u);
+		addBridges += sonResult.second;
+
+		// ... 
+	}
+
+	return {, addBridges};
+}
+
+std::vector<size_t> answer;
+void Solve(size_t l, size_t r, size_t n, const std::vector<Edge> edges, size_t bridgeCount) {
+	Graph gr(n);
+	std::vector<Edge> impEdges;
+
+	for (Edge edge : edges) {
+		if (edge.r <= l || r <= edge.l) {
+			continue;
+		}
+
+		if (l <= edge.l && edge.r <= r) {
+			gr.AddEdge(edge);
+		}
+		else {
+			impEdges.push_back(edge);
+		}
+	}
+
+	if (l + 1 == r) {
+		gr.FindBridges();
+
+		for (size_t i = 0; i != gr.edgeCount; ++i) {
+			if (gr.isBridge[i]) {
+				bridgeCount += gr.edges[i].w;
+			}
+		}
+
+		answer[l] = bridgeCount;
+		return;
+	}
+
+	Graph grComp = gr.GetCompressedGraph();
+	for (Edge edge : impEdges) {
+		size_t u = edge.u;
+		size_t v = edge.v;
+
+		grComp.impVertex[gr.newVertex[u]] = 1;
+		grComp.impVertex[gr.newVertex[v]] = 1;
+	}
+
+	isImp.clear();
+	usedImp.clear();
+	isImp.resize(grComp.vertexCount);
+	usedImp.resize(grComp.vertexCount);
+	for (size_t i = 0; i != grComp.vertexCount; ++i) {
+		if (!usedImp[i]) {
+			std::pair<size_t, size_t> result = ImpVertexDfs(i, grComp, i);
+			bridgeCount += result.second;
+		}
+	}
+
+	size_t mid = l + (r - l) / 2;
+	Solve(l, mid, grComp.vertexCount, grComp.edges, bridgeCount);
+	Solve(mid, r, grComp.vertexCount, grComp.edges, bridgeCount);
+}
 
 int main() {
 	
